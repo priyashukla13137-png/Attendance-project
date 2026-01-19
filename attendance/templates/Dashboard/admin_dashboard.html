@@ -1,0 +1,18 @@
+<h2>ADMIN DASHBOARD</h2>
+
+<table border="1">
+<tr>
+  <th>Name</th><th>Email</th><th>Status</th><th>Date</th><th>Latitude</th><th>Longitude</th>
+</tr>
+
+{% for r in records %}
+<tr>
+  <td>{{ r.name }}</td>
+  <td>{{ r.email }}</td>
+  <td>{{ r.status }}</td>
+  <td>{{ r.date_time }}</td>
+  <td>{{ r.latitude }}</td>
+  <td>{{ r.longitude }}</td>
+</tr>
+{% endfor %}
+</table>

@@ -1,0 +1,77 @@
+{% extends "Layout/app.html" %}
+{% block content %}
+
+<div style="max-width:900px;margin:auto;padding:20px;">
+
+    <h2>Welcome, {{ request.user.studentprofile.full_name }}</h2>
+    <p>Email: {{ request.user.email }}</p>
+
+    <hr>
+
+    <!-- ATTENDANCE PANEL -->
+    <div style="margin:20px 0;padding:20px;border:1px solid #ccc;border-radius:8px;">
+
+        <h3>Mark Your Attendance</h3>
+
+        <form method="POST" action="{% url 'mark_attendance' %}" id="attendanceForm">
+            {% csrf_token %}
+
+            <input type="hidden" name="latitude" id="lat">
+            <input type="hidden" name="longitude" id="lon">
+            <input type="hidden" name="status" id="status">
+
+            <button type="button"
+                onclick="markPresent()"
+                style="padding:10px 20px;background:green;color:white;border:none;border-radius:5px;">
+                ✅ Present
+            </button>
+
+            <button type="button"
+                onclick="markAbsent()"
+                style="padding:10px 20px;background:red;color:white;border:none;border-radius:5px;">
+                ❌ Absent
+            </button>
+        </form>
+
+    </div>
+
+    <!-- ATTENDANCE TABLE -->
+    <h3>Your Attendance History</h3>
+
+    <table border="1" width="100%" cellpadding="10">
+        <tr style="background:#f2f2f2;">
+            <th>Date & Time</th>
+            <th>Status</th>
+            <th>Latitude</th>
+            <th>Longitude</th>
+        </tr>
+
+        {% for r in records %}
+        <tr>
+            <td>{{ r.date_time }}</td>
+            <td>{{ r.status }}</td>
+            <td>{{ r.latitude }}</td>
+            <td>{{ r.longitude }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="4" style="text-align:center;">No attendance marked yet</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+</div>
+
+<script src="/static/js/location.js"></script>
+
+<script>
+function markAbsent(){
+    document.getElementById("status").value = "Absent";
+    document.getElementById("attendanceForm").submit();
+}
+</script>
+
+{% endblock %}
+
+{% endblock %}
+

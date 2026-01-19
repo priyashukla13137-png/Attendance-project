@@ -1,0 +1,41 @@
+<h2>Welcome {{ request.user.username }}</h2>
+
+<form method="POST" action="{% url 'mark_attendance' %}">
+    {% csrf_token %}
+    <input type="hidden" name="latitude" id="lat">
+    <input type="hidden" name="longitude" id="lon">
+
+    <button type="submit" name="status" value="Present">Present</button>
+    <button type="submit" name="status" value="Absent">Absent</button>
+</form>
+
+<script>
+navigator.geolocation.getCurrentPosition(
+    function(pos) {
+        document.getElementById("lat").value = pos.coords.latitude;
+        document.getElementById("lon").value = pos.coords.longitude;
+    },
+    function() {
+        alert("Location permission required!");
+    }
+);
+</script>
+
+<hr>
+
+<h3>Your Attendance</h3>
+
+<table border="1">
+<tr>
+  <th>Status</th><th>Date</th><th>Latitude</th><th>Longitude</th>
+</tr>
+
+{% for r in records %}
+<tr>
+  <td>{{ r.status }}</td>
+  <td>{{ r.date_time }}</td>
+  <td>{{ r.latitude }}</td>
+  <td>{{ r.longitude }}</td>
+</tr>
+{% endfor %}
+</table>
