@@ -1,110 +1,92 @@
-from django.shortcuts import render, redirect
-from django.contrib.auth import authenticate, login, logout
+from rest_framework import generics, permissions, status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
-from django.contrib.auth.decorators import login_required
 from .models import Attendance
-from datetime import date
+from .serializers import AttendanceSerializer, UserSerializer
+from django.utils import timezone
+from datetime import timedelta
 
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        username_or_email = attrs.get('username')
+        password = attrs.get('password')
 
-def home(request):
-    return render(request, "Auth/login.html")
+        if username_or_email and password:
+            # Check if user exists with this email
+            user_by_email = User.objects.filter(email=username_or_email).first()
+            if user_by_email:
+                # If found by email, use that user's actual username for authentication
+                attrs['username'] = user_by_email.username
+            
+        return super().validate(attrs)
 
+class CustomTokenObtainPairView(TokenObtainPairView):
+    serializer_class = CustomTokenObtainPairSerializer
 
-def register_views(request):
-    if request.method == "POST":
-        name = request.POST['name']
-        email = request.POST['email']
-        password = request.POST['password']
+class RegisterView(APIView):
+    permission_classes = (permissions.AllowAny,)
 
-        if User.objects.filter(username=email).exists():
-            return render(request, "Auth/register.html", {
-                "error": "Email already registered"
-            })
+    def post(self, request):
+        username = request.data.get('email')
+        email = request.data.get('email')
+        password = request.data.get('password')
+        name = request.data.get('name')
 
-        User.objects.create_user(
-            username=email,
-            email=email,
-            password=password,
-            first_name=name
-        )
-        return redirect('login')
+        if User.objects.filter(username=username).exists():
+            return Response({'error': 'User already exists'}, status=status.HTTP_400_BAD_REQUEST)
 
-    return render(request, "Auth/register.html")
+        user = User.objects.create_user(username=username, email=email, password=password, first_name=name)
+        return Response({'message': 'User created successfully'}, status=status.HTTP_201_CREATED)
 
+class AttendanceCreateView(generics.CreateAPIView):
+    permission_classes = (permissions.IsAuthenticated,)
+    serializer_class = AttendanceSerializer
 
-def login_views(request):
-    if request.method == "POST":
-        email = request.POST['email']
-        password = request.POST['password']
+    def perform_create(self, serializer):
+        user = self.request.user
+        today = timezone.now().date()
+        if Attendance.objects.filter(user=user, date_time__date=today).exists():
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"error": "Attendance already marked for today"})
+        serializer.save(user=user)
 
-        user = authenticate(username=email, password=password)
-        if user:
-            login(request, user)
-            return redirect('dashboard')
+class UserAttendanceListView(generics.ListAPIView):
+    permission_classes = (permissions.IsAuthenticated,)
+    serializer_class = AttendanceSerializer
 
-        return render(request, "Auth/login.html", {
-            "error": "Invalid credentials"
+    def get_queryset(self):
+        return Attendance.objects.filter(user=self.request.user).order_by('-date_time')
+
+class AdminAttendanceListView(generics.ListAPIView):
+    permission_classes = (permissions.IsAdminUser,)
+    serializer_class = AttendanceSerializer
+    queryset = Attendance.objects.all().order_by('-date_time')
+
+class AttendanceStatsView(APIView):
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def get(self, request):
+        user = request.user
+        last_30_days = timezone.now() - timedelta(days=30)
+        attendances = Attendance.objects.filter(user=user, date_time__gte=last_30_days)
+        
+        present = attendances.filter(status='Present').count()
+        absent = attendances.filter(status='Absent').count()
+        
+        return Response({
+            'present': present,
+            'absent': absent,
+            'total': present + absent
         })
 
-    return render(request, "Auth/login.html")
+class UserProfileView(APIView):
+    permission_classes = (permissions.IsAuthenticated,)
 
-
-def logout_views(request):
-    logout(request)
-    return redirect('login')
-
-
-@login_required
-def dashboard(request):
-    return render(request, "Layout/app.html", {
-        "user": request.user
-    })
-
-
-@login_required
-def mark_attendance(request):
-    if request.method == "POST":
-        if Attendance.objects.filter(user=request.user).exists():
-            return redirect('dashboard')
-
-        Attendance.objects.create(
-            user=request.user,
-            latitude=request.POST.get('latitude', ''),
-            longitude=request.POST.get('longitude', '')
-        )
-
-    return redirect('dashboard')
-
-from .models import Attendance
-from django.utils import timezone
-from django.contrib.auth.decorators import login_required
-
-
-@login_required
-def mark_attendance(request):
-    if request.method == "POST":
-        status = request.POST.get("status")
-        lat = request.POST.get("latitude")
-        lon = request.POST.get("longitude")
-
-        Attendance.objects.create(
-            user=request.user,
-            email=request.user.email,
-            status=status,
-            latitude=lat,
-            longitude=lon,
-            date_time=timezone.now()
-        )
-
-        return redirect("dashboard")
-    
-
-@login_required
-def my_attendance(request):
-    records = Attendance.objects.filter(user=request.user)
-    return render(request, "attendance/my_attendance.html", {"records": records})
-
-
-
-
-
+    def get(self, request):
+        serializer = UserSerializer(request.user)
+        return Response(serializer.data)
