@@ -24,4 +24,4 @@ class Attendance(models.Model):
     date_time = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.user.username} - {self.date_time.date()} - {self.status}
+       return f"{self.user.username} - {self.date_time.date()} - {self.status}"
